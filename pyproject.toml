@@ -1,0 +1,63 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "fast-dpdfnet"
+version = "0.1.0"
+description = "5x-6x faster CPU inference and multi-stream audio batching for Ceva-IP/DPDFNet speech enhancement"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Suyash Singh" },
+]
+keywords = [
+  "speech-enhancement",
+  "noise-suppression",
+  "dpdfnet",
+  "deepfilternet",
+  "onnx",
+  "audio",
+  "voice-ai",
+  "simd",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+  "numpy>=1.24.0",
+  "onnxruntime>=1.17.0",
+]
+
+[project.optional-dependencies]
+convert = [
+  "onnx>=1.15.0",
+  "onnxscript>=0.1.0",
+  "torch>=2.1.0",
+]
+audio = [
+  "scipy>=1.11.0",
+]
+dev = [
+  "pytest>=8.0.0",
+  "onnx>=1.15.0",
+  "onnxscript>=0.1.0",
+  "torch>=2.1.0",
+  "scipy>=1.11.0",
+]
+
+[project.scripts]
+fast-dpdfnet = "fast_dpdfnet.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/suyash-singh101/fast-dpdfnet"
+Repository = "https://github.com/suyash-singh101/fast-dpdfnet"
+Upstream = "https://github.com/ceva-ip/DPDFNet"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fast_dpdfnet"]
