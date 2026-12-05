@@ -136,7 +136,7 @@ Pass `models/dpdfnet_baseline_t1_fp32.onnx` (or `*_t1_qint8.onnx`) directly into
     </td>
     <td align="center" width="220">
       <br />
-      <strong>Your App Here</strong>
+      <strong>Your Company / App Here</strong>
       <br />
       <sub>Using <code>fast-dpdfnet</code>? Open a PR to add your logo &amp; link!</sub>
     </td>
