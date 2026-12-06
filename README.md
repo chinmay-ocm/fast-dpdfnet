@@ -1,35 +1,3 @@
-
-
-https://github.com/user-attachments/assets/100dbe91-11b5-4758-a4f9-60d67565c84e
-
-
-
-https://github.com/user-attachments/assets/1cdd547a-b007-4fff-937f-73b5135df9c4
-
-
-
-https://github.com/user-attachments/assets/06d180ca-8222-460b-93e7-0ea8e62fedf0
-
-
-
-https://github.com/user-attachments/assets/85c91d02-f24c-4f50-84f4-898d56447429
-
-
-
-https://github.com/user-attachments/assets/f8b37877-0db6-4015-b6e2-c56b7205527e
-
-
-
-https://github.com/user-attachments/assets/9d6db9e4-9115-4a26-bc5e-9cf79ecd747d
-
-
-
-https://github.com/user-attachments/assets/c806ec85-012b-4545-9a0c-3815971cdb58
-
-
-
-https://github.com/user-attachments/assets/5898a009-9d11-435e-b06a-68174fa77997
-
 # fast-dpdfnet
 
 **Cut CPU usage by up to 82%–84% (5.6×–6.4× faster) and model size by 67% (`8.4 MB → 2.8 MB`) for [Ceva-IP/DPDFNet](https://github.com/ceva-ip/DPDFNet) real-time speech enhancement — with identical audio quality.**
@@ -83,10 +51,55 @@ However, the official ONNX checkpoints were exported for embedded DSP chips with
   <img src="docs/audio/spectrogram_comparison.png" width="100%" alt="Spectrogram comparison across Noisy Input, Upstream Baseline, fast-dpdfnet FP32, and fast-dpdfnet INT8" />
 </p>
 
+### 1. Competing Background Voices
+
+<sub>Loud background chatter during speaker pauses (`4.5s–6.75s`, `7.5s–8.9s`)</sub>
+
+**Noisy Input**
+
+https://github.com/user-attachments/assets/5898a009-9d11-435e-b06a-68174fa77997
+
+**Upstream Baseline**
+
+https://github.com/user-attachments/assets/c806ec85-012b-4545-9a0c-3815971cdb58
+
+**`fast-dpdfnet` FP32 (`-82%` CPU)**
+
+https://github.com/user-attachments/assets/9d6db9e4-9115-4a26-bc5e-9cf79ecd747d
+
+**`fast-dpdfnet` INT8 (`2.8 MB`)**
+
+https://github.com/user-attachments/assets/f8b37877-0db6-4015-b6e2-c56b7205527e
+
+### 2. Heavy Traffic + Dual-Tone Horns
+
+<sub>Continuous street engine rumble + loud horns at `5.0s` and `7.8s`</sub>
+
+**Noisy Input**
+
+https://github.com/user-attachments/assets/85c91d02-f24c-4f50-84f4-898d56447429
+
+**Upstream Baseline**
+
+https://github.com/user-attachments/assets/06d180ca-8222-460b-93e7-0ea8e62fedf0
+
+**`fast-dpdfnet` FP32 (`-82%` CPU)**
+
+https://github.com/user-attachments/assets/1cdd547a-b007-4fff-937f-73b5135df9c4
+
+**`fast-dpdfnet` INT8 (`2.8 MB`)**
+
+https://github.com/user-attachments/assets/100dbe91-11b5-4758-a4f9-60d67565c84e
+
+<details>
+<summary>Download the original WAV files</summary>
+
 | Scenario | Noisy Input | Upstream Baseline | `fast-dpdfnet` (`FP32`, `-82%` CPU) | `fast-dpdfnet` (`INT8`, `2.8 MB`) |
 | :--- | :---: | :---: | :---: | :---: |
 | **1. Competing Background Voices**<br/><sub>Loud background chatter during speaker pauses (`4.5s–6.75s`, `7.5s–8.9s`)</sub> | [▶ Listen](docs/audio/scenario1_voices_1_noisy.wav) | [▶ Listen](docs/audio/scenario1_voices_2_upstream.wav) | [▶ Listen](docs/audio/scenario1_voices_3_fast_fp32.wav) | [▶ Listen](docs/audio/scenario1_voices_4_fast_int8.wav) |
 | **2. Heavy Traffic + Dual-Tone Horns**<br/><sub>Continuous street engine rumble + loud horns at `5.0s` and `7.8s`</sub> | [▶ Listen](docs/audio/scenario2_traffic_horns_1_noisy.wav) | [▶ Listen](docs/audio/scenario2_traffic_horns_2_upstream.wav) | [▶ Listen](docs/audio/scenario2_traffic_horns_3_fast_fp32.wav) | [▶ Listen](docs/audio/scenario2_traffic_horns_4_fast_int8.wav) |
+
+</details>
 
 ---
 
