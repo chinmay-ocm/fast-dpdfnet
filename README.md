@@ -1,3 +1,35 @@
+
+
+https://github.com/user-attachments/assets/100dbe91-11b5-4758-a4f9-60d67565c84e
+
+
+
+https://github.com/user-attachments/assets/1cdd547a-b007-4fff-937f-73b5135df9c4
+
+
+
+https://github.com/user-attachments/assets/06d180ca-8222-460b-93e7-0ea8e62fedf0
+
+
+
+https://github.com/user-attachments/assets/85c91d02-f24c-4f50-84f4-898d56447429
+
+
+
+https://github.com/user-attachments/assets/f8b37877-0db6-4015-b6e2-c56b7205527e
+
+
+
+https://github.com/user-attachments/assets/9d6db9e4-9115-4a26-bc5e-9cf79ecd747d
+
+
+
+https://github.com/user-attachments/assets/c806ec85-012b-4545-9a0c-3815971cdb58
+
+
+
+https://github.com/user-attachments/assets/5898a009-9d11-435e-b06a-68174fa77997
+
 # fast-dpdfnet
 
 **Cut CPU usage by up to 82%–84% (5.6×–6.4× faster) and model size by 67% (`8.4 MB → 2.8 MB`) for [Ceva-IP/DPDFNet](https://github.com/ceva-ip/DPDFNet) real-time speech enhancement — with identical audio quality.**
