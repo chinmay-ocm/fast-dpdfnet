@@ -10,6 +10,7 @@ import pytest
 
 from fast_dpdfnet import FastDPDFNet, export_batched_baseline, optimize_t1_onnx, resolve_upstream_onnx
 from fast_dpdfnet.cli import _synthetic_noisy_speech_16k
+from fast_dpdfnet.dsp import make_vorbis_window
 
 
 def _snr_db(est: np.ndarray, ref: np.ndarray) -> float:
@@ -138,3 +139,43 @@ def test_dprnn_family_t1_optimizer(tmp_path: Path) -> None:
         y1, st1 = s_ref.run(None, {"spec": sp, "state_in": st1})
         y2, st2 = s_opt.run(None, {"spec": sp, "state_in": st2})
     assert np.max(np.abs(y2 - y1)) < 5e-5
+
+
+def _ceva_offline_reference(onnx_path: Path, pcm16k: np.ndarray) -> np.ndarray:
+    """Ceva's offline `dpdfnet.enhance()` path on the upstream T=1 ONNX: centred STFT, 4-frame delay removed.
+
+    The input is followed by enough silence for the delayed output to cover the last samples too.
+    """
+    sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+    meta = sess.get_modelmeta().custom_metadata_map
+    erb_init = np.array([float(v) for v in meta["erb_norm_init"].split(",")], dtype=np.float32)
+    spec_init = np.array([float(v) for v in meta["spec_norm_init"].split(",")], dtype=np.float32)
+    state = np.zeros((int(meta["state_size"]),), dtype=np.float32)
+    state[: len(erb_init)] = erb_init
+    state[len(erb_init) : len(erb_init) + len(spec_init)] = spec_init
+
+    win, hop, delay_frames = make_vorbis_window(320), 160, 4
+    n = len(pcm16k)
+    x = np.pad(np.pad(pcm16k, (0, 320 + delay_frames * hop)), (160, 160), mode="reflect")
+    n_frames = 1 + (len(x) - 320) // hop
+    ola = np.zeros((hop * (n_frames - 1) + 320,), dtype=np.float32)
+    for idx in range(n_frames):
+        c = np.fft.rfft(x[idx * hop : idx * hop + 320] * win, n=320)
+        spec = np.stack([c.real, c.imag], axis=-1).astype(np.float32)[None, None]
+        spec_e, state = sess.run(None, {"spec": spec, "state_in": state})
+        ola[idx * hop : idx * hop + 320] += np.fft.irfft(spec_e[0, 0, :, 0] + 1j * spec_e[0, 0, :, 1], n=320) * win
+    start = 160 + delay_frames * hop
+    return ola[start : start + n]
+
+
+def test_enhance_matches_ceva_offline_output_sample_for_sample(baseline_onnx_path: Path, tmp_path: Path) -> None:
+    bt_path = export_batched_baseline(baseline_onnx_path, tmp_path / "bt_fp32.onnx", pad8_simd=True)
+    engine = FastDPDFNet(bt_path, intra_op_threads=1)
+    speech = _synthetic_noisy_speech_16k(duration_s=2.2)
+    for n in (32000, 32000 + 77):  # also a length that is not a whole number of 10 ms frames
+        got = engine.enhance(speech[:n])
+        ref = _ceva_offline_reference(baseline_onnx_path, speech[:n])
+        assert got.shape == (n,)
+        assert _snr_db(got, ref) > 90.0  # a lag of even one sample drops this far below 90 dB
+        assert _snr_db(got[-800:], ref[-800:]) > 60.0  # the last 50 ms included
+

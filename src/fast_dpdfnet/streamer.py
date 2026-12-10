@@ -37,6 +37,12 @@ class StreamState:
     resampler: HalfBand2xResampler
 
 
+# `enhance()` output lags the streamed input by 800 samples (50 ms) at 16 kHz: the 160-sample centring of the
+# first frame plus the model's 4-frame (640-sample) delay, the same two offsets Ceva's offline
+# `dpdfnet.enhance()` removes. Removing them lines the output up with the input sample for sample.
+ENHANCE_DELAY_16K = 800
+
+
 class FastDPDFNet:
     """
     High-throughput CPU denoiser supporting:
@@ -267,8 +273,15 @@ class FastDPDFNet:
             raise ValueError(f"Unsupported sample_rate={sample_rate}; expected 8000 or 16000.")
 
         orig_16k_len = len(pcm16k)
-        step_T = self.fixed_t if self.fixed_t is not None else max(1, (orig_16k_len + 640) // 160)
-        padded = np.pad(pcm16k, (160, 480 + step_T * 160), mode="reflect")
+        step_T = self.fixed_t if self.fixed_t is not None else max(1, (orig_16k_len + ENHANCE_DELAY_16K) // 160)
+        # Reflect 160 samples in front (the centred first frame), then trail with silence, as Ceva's offline path
+        # does: the model looks ahead, so the last 50 ms of output depend on what follows the end of the audio.
+        padded = np.concatenate(
+            [
+                np.pad(pcm16k, (160, 0), mode="reflect"),
+                np.zeros(ENHANCE_DELAY_16K + step_T * 160, dtype=np.float32),
+            ]
+        )
         n_frames = ((len(padded) - 160) // (step_T * 160)) * step_T
         state.stft_tail = padded[:160].copy()
         stream_in = padded[160 : 160 + n_frames * 160][None, :]
@@ -276,7 +289,7 @@ class FastDPDFNet:
         outs = []
         for pos in range(0, n_frames, step_T):
             outs.append(self._step_16k_batch(stream_in[:, pos * 160 : (pos + step_T) * 160], [state]))
-        clean16k = np.concatenate(outs, axis=1)[0][320 : 320 + orig_16k_len]
+        clean16k = np.concatenate(outs, axis=1)[0][ENHANCE_DELAY_16K : ENHANCE_DELAY_16K + orig_16k_len]
 
         if out_sr == 8000:
             pad_dn = np.pad(clean16k, (0, 32), mode="constant")
