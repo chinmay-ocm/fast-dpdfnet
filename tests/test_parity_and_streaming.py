@@ -168,6 +168,13 @@ def _ceva_offline_reference(onnx_path: Path, pcm16k: np.ndarray) -> np.ndarray:
     return ola[start : start + n]
 
 
+def _lag(out: np.ndarray, ref: np.ndarray, max_lag: int = 64) -> int:
+    """Samples by which `out` trails `ref` (negative: leads)."""
+    core = slice(max_lag, len(ref) - max_lag)
+    scores = [float(np.dot(out[core.start + k : core.stop + k], ref[core])) for k in range(-max_lag, max_lag + 1)]
+    return int(np.argmax(scores)) - max_lag
+
+
 def test_enhance_matches_ceva_offline_output_sample_for_sample(baseline_onnx_path: Path, tmp_path: Path) -> None:
     bt_path = export_batched_baseline(baseline_onnx_path, tmp_path / "bt_fp32.onnx", pad8_simd=True)
     engine = FastDPDFNet(bt_path, intra_op_threads=1)
@@ -179,3 +186,14 @@ def test_enhance_matches_ceva_offline_output_sample_for_sample(baseline_onnx_pat
         assert _snr_db(got, ref) > 90.0  # a lag of even one sample drops this far below 90 dB
         assert _snr_db(got[-800:], ref[-800:]) > 60.0  # the last 50 ms included
 
+
+def test_enhance_at_8khz_stays_time_aligned(baseline_onnx_path: Path, tmp_path: Path) -> None:
+    bt_path = export_batched_baseline(baseline_onnx_path, tmp_path / "bt_fp32.onnx", pad8_simd=True)
+    engine = FastDPDFNet(bt_path, intra_op_threads=1)
+    speech16k = _synthetic_noisy_speech_16k(duration_s=2.0)
+    sig8k = speech16k[::2].copy()
+
+    out8k = engine.enhance(sig8k, sample_rate=8000, output_sample_rate=8000)
+    out16k = engine.enhance(sig8k, sample_rate=8000, output_sample_rate=16000)
+    assert _lag(out8k, sig8k) == 0
+    assert _lag(out16k, speech16k) == 0

@@ -266,7 +266,8 @@ class FastDPDFNet:
             rem = len(pad8k) % 80
             if rem:
                 pad8k = np.pad(pad8k, (0, 80 - rem))
-            pcm16k = state.resampler.upsample_8k_to_16k(pad8k[None, :])[0][14 : 14 + len(x) * 2]
+            # The 31-tap half-band filter delays the 16 kHz output by 16 samples.
+            pcm16k = state.resampler.upsample_8k_to_16k(pad8k[None, :])[0][16 : 16 + len(x) * 2]
         elif sample_rate == 16000:
             pcm16k = x
         else:
@@ -292,9 +293,11 @@ class FastDPDFNet:
         clean16k = np.concatenate(outs, axis=1)[0][ENHANCE_DELAY_16K : ENHANCE_DELAY_16K + orig_16k_len]
 
         if out_sr == 8000:
-            pad_dn = np.pad(clean16k, (0, 32), mode="constant")
+            # Decimation output k is centred on 16 kHz sample 2k - 15, half an 8 kHz sample off the grid; one
+            # leading zero moves it to 2k - 16, i.e. exactly 8 samples late at 8 kHz.
+            pad_dn = np.pad(clean16k, (1, 32), mode="constant")
             if len(pad_dn) % 2:
                 pad_dn = np.pad(pad_dn, (0, 1))
             dn = state.resampler.downsample_16k_to_8k(pad_dn[None, :])[0]
-            return dn[15 : 15 + len(x)]
+            return dn[8 : 8 + len(x)]
         return clean16k
