@@ -37,6 +37,12 @@ class StreamState:
     resampler: HalfBand2xResampler
 
 
+# `enhance()` output lags the streamed input by 800 samples (50 ms) at 16 kHz: the 160-sample centring of the
+# first frame plus the model's 4-frame (640-sample) delay, the same two offsets Ceva's offline
+# `dpdfnet.enhance()` removes. Removing them lines the output up with the input sample for sample.
+ENHANCE_DELAY_16K = 800
+
+
 class FastDPDFNet:
     """
     High-throughput CPU denoiser supporting:
@@ -260,15 +266,23 @@ class FastDPDFNet:
             rem = len(pad8k) % 80
             if rem:
                 pad8k = np.pad(pad8k, (0, 80 - rem))
-            pcm16k = state.resampler.upsample_8k_to_16k(pad8k[None, :])[0][14 : 14 + len(x) * 2]
+            # The 31-tap half-band filter delays the 16 kHz output by 16 samples.
+            pcm16k = state.resampler.upsample_8k_to_16k(pad8k[None, :])[0][16 : 16 + len(x) * 2]
         elif sample_rate == 16000:
             pcm16k = x
         else:
             raise ValueError(f"Unsupported sample_rate={sample_rate}; expected 8000 or 16000.")
 
         orig_16k_len = len(pcm16k)
-        step_T = self.fixed_t if self.fixed_t is not None else max(1, (orig_16k_len + 640) // 160)
-        padded = np.pad(pcm16k, (160, 480 + step_T * 160), mode="reflect")
+        step_T = self.fixed_t if self.fixed_t is not None else max(1, (orig_16k_len + ENHANCE_DELAY_16K) // 160)
+        # Reflect 160 samples in front (the centred first frame), then trail with silence, as Ceva's offline path
+        # does: the model looks ahead, so the last 50 ms of output depend on what follows the end of the audio.
+        padded = np.concatenate(
+            [
+                np.pad(pcm16k, (160, 0), mode="reflect"),
+                np.zeros(ENHANCE_DELAY_16K + step_T * 160, dtype=np.float32),
+            ]
+        )
         n_frames = ((len(padded) - 160) // (step_T * 160)) * step_T
         state.stft_tail = padded[:160].copy()
         stream_in = padded[160 : 160 + n_frames * 160][None, :]
@@ -276,12 +290,14 @@ class FastDPDFNet:
         outs = []
         for pos in range(0, n_frames, step_T):
             outs.append(self._step_16k_batch(stream_in[:, pos * 160 : (pos + step_T) * 160], [state]))
-        clean16k = np.concatenate(outs, axis=1)[0][320 : 320 + orig_16k_len]
+        clean16k = np.concatenate(outs, axis=1)[0][ENHANCE_DELAY_16K : ENHANCE_DELAY_16K + orig_16k_len]
 
         if out_sr == 8000:
-            pad_dn = np.pad(clean16k, (0, 32), mode="constant")
+            # Decimation output k is centred on 16 kHz sample 2k - 15, half an 8 kHz sample off the grid; one
+            # leading zero moves it to 2k - 16, i.e. exactly 8 samples late at 8 kHz.
+            pad_dn = np.pad(clean16k, (1, 32), mode="constant")
             if len(pad_dn) % 2:
                 pad_dn = np.pad(pad_dn, (0, 1))
             dn = state.resampler.downsample_16k_to_8k(pad_dn[None, :])[0]
-            return dn[15 : 15 + len(x)]
+            return dn[8 : 8 + len(x)]
         return clean16k
